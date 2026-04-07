@@ -1,0 +1,130 @@
+[gd_scene format=3 load_steps=3]
+
+[ext_resource type="Script" path="res://scripts/screens/Game.gd" id="1_game"]
+[ext_resource type="Script" path="res://scripts/components/NPCRobot.gd" id="2_npc"]
+
+[node name="Game" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_game")
+
+[node name="HBox" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -140.0
+
+[node name="Left" type="VBoxContainer" parent="HBox"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="LblModulosTitle" type="Label" parent="HBox/Left"]
+text = "── MÓDULOS DE PRODUCCIÓN ──"
+
+[node name="ModulesBox" type="VBoxContainer" parent="HBox/Left"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MassRepairBox" type="VBoxContainer" parent="HBox/Left"]
+visible = false
+
+[node name="BtnMassRepair" type="Button" parent="HBox/Left/MassRepairBox"]
+text = "REINICIO MASIVO (mantener 7s)"
+visible = false
+
+[node name="BarMassRepair" type="ProgressBar" parent="HBox/Left/MassRepairBox"]
+custom_minimum_size = Vector2(0, 18)
+value = 0.0
+visible = false
+
+[node name="Right" type="VBoxContainer" parent="HBox"]
+custom_minimum_size = Vector2(300, 0)
+size_flags_vertical = 3
+
+[node name="LblHUDTitle" type="Label" parent="HBox/Right"]
+text = "── PANEL DE CONTROL ──"
+horizontal_alignment = 1
+
+[node name="Stats" type="VBoxContainer" parent="HBox/Right"]
+size_flags_horizontal = 3
+
+[node name="LblPhase" type="Label" parent="HBox/Right/Stats"]
+text = "FASE 1 — Calentamiento"
+
+[node name="LblChocolates" type="Label" parent="HBox/Right/Stats"]
+text = "Chocolates: 0 / 295"
+
+[node name="LblMeta" type="Label" parent="HBox/Right/Stats"]
+text = "Meta: 295 chocolates"
+
+[node name="LblTiempo" type="Label" parent="HBox/Right/Stats"]
+text = "Tiempo: 04:00"
+
+[node name="LblRate" type="Label" parent="HBox/Right/Stats"]
+text = "Ritmo: 0.0 / seg"
+
+[node name="LblEficiencia" type="Label" parent="HBox/Right/Stats"]
+text = "Eficiencia: 0%"
+
+[node name="BarProgress" type="ProgressBar" parent="HBox/Right/Stats"]
+custom_minimum_size = Vector2(0, 20)
+value = 0.0
+
+[node name="Spacer" type="Control" parent="HBox/Right/Stats"]
+custom_minimum_size = Vector2(0, 10)
+
+[node name="BtnBoost" type="Button" parent="HBox/Right/Stats"]
+text = "BOOST (10% riesgo)"
+
+[node name="LblBoostCD" type="Label" parent="HBox/Right/Stats"]
+text = ""
+
+[node name="Spacer2" type="Control" parent="HBox/Right/Stats"]
+custom_minimum_size = Vector2(0, 8)
+
+[node name="BtnRestart" type="Button" parent="HBox/Right/Stats"]
+text = "REINICIAR TURNO"
+
+[node name="Alerts" type="VBoxContainer" parent="HBox/Right"]
+size_flags_vertical = 3
+
+[node name="LblAlertsTitle" type="Label" parent="HBox/Right/Alerts"]
+text = "── ALERTAS ──"
+
+[node name="NPCRobot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_top = -130.0
+offset_right = 380.0
+custom_minimum_size = Vector2(380, 130)
+script = ExtResource("2_npc")
+
+[node name="Panel" type="PanelContainer" parent="NPCRobot"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="VBox" type="VBoxContainer" parent="NPCRobot/Panel"]
+
+[node name="LblName" type="Label" parent="NPCRobot/Panel/VBox"]
+text = "UNIDAD-7 «Cacaito»"
+
+[node name="LblMessage" type="Label" parent="NPCRobot/Panel/VBox"]
+text = "Sistema en línea."
+autowrap_mode = 3
+
+[node name="OverlayAlarm" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(1, 0, 0, 0)
+mouse_filter = 2

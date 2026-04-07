@@ -1,0 +1,48 @@
+[gd_scene format=3 load_steps=2]
+
+[ext_resource type="Script" path="res://scripts/screens/Victory.gd" id="1_victory"]
+
+[node name="Victory" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_victory")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -160.0
+offset_right = 200.0
+offset_bottom = 160.0
+alignment = 1
+
+[node name="LblTitle" type="Label" parent="VBox"]
+text = "CUOTA CUMPLIDA"
+horizontal_alignment = 1
+
+[node name="LblScore" type="Label" parent="VBox"]
+text = "0 chocolates producidos"
+horizontal_alignment = 1
+
+[node name="LblRanking" type="Label" parent="VBox"]
+text = "Rango: BRONCE"
+horizontal_alignment = 1
+
+[node name="LblMessage" type="Label" parent="VBox"]
+text = "Empleado biológico aún rentable."
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBox"]
+custom_minimum_size = Vector2(0, 20)
+
+[node name="BtnRestart" type="Button" parent="VBox"]
+text = "NUEVO TURNO"
+
+[node name="BtnMenu" type="Button" parent="VBox"]
+text = "MENÚ PRINCIPAL"

@@ -1,0 +1,45 @@
+[gd_scene format=3 load_steps=2]
+
+[ext_resource type="Script" path="res://scripts/screens/Defeat.gd" id="1_defeat"]
+
+[node name="Defeat" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_defeat")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -140.0
+offset_right = 220.0
+offset_bottom = 140.0
+alignment = 1
+
+[node name="LblTitle" type="Label" parent="VBox"]
+text = "CUOTA NO ALCANZADA"
+horizontal_alignment = 1
+
+[node name="LblScore" type="Label" parent="VBox"]
+text = "0 / 500 chocolates"
+horizontal_alignment = 1
+
+[node name="LblMessage" type="Label" parent="VBox"]
+text = "Su puesto ha sido optimizado."
+autowrap_mode = 3
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBox"]
+custom_minimum_size = Vector2(0, 20)
+
+[node name="BtnRestart" type="Button" parent="VBox"]
+text = "INTENTAR DE NUEVO"
+
+[node name="BtnMenu" type="Button" parent="VBox"]
+text = "MENÚ PRINCIPAL"

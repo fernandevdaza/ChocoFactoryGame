@@ -1,0 +1,73 @@
+[gd_scene format=3 load_steps=2]
+
+[ext_resource type="Script" path="res://scripts/screens/MainMenu.gd" id="1_mainmenu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_mainmenu")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(500, 0)
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+custom_minimum_size = Vector2(480, 0)
+
+[node name="LblCorp" type="Label" parent="Center/Panel/VBox"]
+text = "CHOCCO-CORP INC.  ·  SISTEMA DE GESTIÓN DE TURNOS  ·  v2.4"
+horizontal_alignment = 1
+
+[node name="Sep1" type="HSeparator" parent="Center/Panel/VBox"]
+
+[node name="LblTitle" type="Label" parent="Center/Panel/VBox"]
+text = "FÁBRICA DE CHOCOLATE Nº 7"
+horizontal_alignment = 1
+
+[node name="LblRole" type="Label" parent="Center/Panel/VBox"]
+text = "Cargo: SUPERVISOR DE PRODUCCIÓN (temporal)"
+horizontal_alignment = 1
+
+[node name="Sep2" type="HSeparator" parent="Center/Panel/VBox"]
+
+[node name="LblBriefing" type="Label" parent="Center/Panel/VBox"]
+text = "BRIEFING DEL TURNO:"
+autowrap_mode = 3
+
+[node name="LblBriefingBody" type="Label" parent="Center/Panel/VBox"]
+text = "  · Cuota mínima: 295 unidades\n  · Tiempo disponible: 02:30\n  · Los sistemas DEGRADAN con el tiempo\n  · Usar BOOST acelera producción pero\n    aumenta el riesgo de fallos\n  · Las fallas deben repararse manualmente"
+autowrap_mode = 3
+
+[node name="Sep3" type="HSeparator" parent="Center/Panel/VBox"]
+
+[node name="LblWarning" type="Label" parent="Center/Panel/VBox"]
+text = "NOTA: El incumplimiento de la cuota resultará en\nreemplazo inmediato por inteligencia artificial."
+autowrap_mode = 3
+horizontal_alignment = 1
+
+[node name="Sep4" type="HSeparator" parent="Center/Panel/VBox"]
+
+[node name="LblBlink" type="Label" parent="Center/Panel/VBox"]
+text = "[ UNIDAD-7 «Cacaito» en línea y lista para supervisar ]"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(0, 8)
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox"]
+alignment = 1
+
+[node name="BtnPlay" type="Button" parent="Center/Panel/VBox/Buttons"]
+text = "ACEPTAR TURNO"
+custom_minimum_size = Vector2(180, 0)
+
+[node name="BtnQuit" type="Button" parent="Center/Panel/VBox/Buttons"]
+text = "RECHAZAR"
+custom_minimum_size = Vector2(120, 0)
