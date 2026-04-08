@@ -13,14 +13,20 @@ enum GameState { MENU, PLAYING, PAUSED, ENDED }
 enum FaultType  { NONE, MINOR, MAJOR, CRITICAL }
 
 # ── Constantes ────────────────────────────────────────────────────────────────
-const TOTAL_TIME        := 150.0
-const GOAL              := 295
+const TOTAL_TIME        := 180.0   # 3 minutos
+const GOAL              := 250
 const BASE_PRODUCTION   := 2.2
 const BOOST_MULT        := 1.75
 const BOOST_DURATION    := 10.0
-const BOOST_COOLDOWN    := 10.0
+const BOOST_COOLDOWN    := 8.0
 
-const MODULE_NAMES := ["Mezclado", "Moldeado", "Enfriado", "Empaquetado", "Energía"]
+const MODULE_NAMES := [
+	"SYS-A · Mezclado",
+	"SYS-B · Moldeado",
+	"SYS-C · Enfriado",
+	"SYS-D · Empaque",
+	"SYS-E · Energía",
+]
 
 # ── Estado ────────────────────────────────────────────────────────────────────
 var game_state      : int   = GameState.MENU
@@ -33,15 +39,12 @@ var boost_timer         : float = 0.0
 var boost_cooldown_timer: float = 0.0
 var boost_uses          : int   = 0
 
-# Módulos [0=Mezclado, 1=Moldeado, 2=Enfriado, 3=Empaquetado, 4=Energía]
 var module_faults : Array[int]   = [0, 0, 0, 0, 0]
 var _fault_timers : Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 
-# Primera falla garantizada (enseña la mecánica al jugador)
 var _intro_fault_done  : bool  = false
 var _intro_fault_timer : float = 0.0
 
-# Stagger: evita que varios módulos fallen casi al mismo tiempo
 var _time_since_last_fault : float = 999.0
 
 # ── Ciclo de vida ─────────────────────────────────────────────────────────────
@@ -67,7 +70,7 @@ func start_game() -> void:
 	boost_uses            = 0
 	module_faults         = [0, 0, 0, 0, 0]
 	_intro_fault_done          = false
-	_intro_fault_timer         = randf_range(8.0, 13.0)
+	_intro_fault_timer         = randf_range(12.0, 18.0)
 	_time_since_last_fault     = 999.0
 	_reset_fault_timers()
 	game_state = GameState.PLAYING
@@ -112,9 +115,9 @@ func get_progress_normalized() -> float:
 	return clampf(chocolates / GOAL, 0.0, 1.0)
 
 func get_phase() -> int:
-	# 0 = calentamiento | 1 = ritmo | 2 = caos | 3 = sprint final
-	if   time_remaining > 110.0: return 0
-	elif time_remaining > 70.0:  return 1
+	# Proporcional a 180s: 50s calentamiento, 50s ritmo, 50s caos, 30s sprint
+	if   time_remaining > 130.0: return 0
+	elif time_remaining > 80.0:  return 1
 	elif time_remaining > 30.0:  return 2
 	else:                        return 3
 
@@ -150,12 +153,10 @@ func _tick_production(delta: float) -> void:
 func _tick_faults(delta: float) -> void:
 	_time_since_last_fault += delta
 
-	# Falla de introducción garantizada
 	if not _intro_fault_done:
 		_intro_fault_timer -= delta
 		if _intro_fault_timer <= 0.0:
 			_intro_fault_done = true
-			# Falla menor en Mezclado (no crítico) para enseñar la mecánica
 			_apply_fault(0, FaultType.MINOR)
 
 	for i in range(5):
@@ -165,30 +166,29 @@ func _tick_faults(delta: float) -> void:
 		if _fault_timers[i] <= 0.0:
 			_maybe_trigger_fault(i)
 
-# ── Producción con degradación progresiva ─────────────────────────────────────
+# ── Producción ────────────────────────────────────────────────────────────────
 func _calculate_rate() -> float:
 	if module_faults[4] >= FaultType.MAJOR:
 		return 0.0
 
-	# Degradación: la maquinaria se calienta. Cae del 100% al 45% al final.
-	# Empieza a notarse desde los primeros 20s para incentivar boost temprano.
+	# Degradación suave: baja al 65% al final (antes era al 45%)
 	var time_progress := 1.0 - get_time_normalized()
-	var decay         := 1.0 - time_progress * 0.55
+	var decay         := 1.0 - time_progress * 0.35
 
 	var rate := BASE_PRODUCTION * decay
 
 	if boost_active:
 		rate *= BOOST_MULT
 
-	match module_faults[0]:  # Mezclado
+	match module_faults[0]:  # SYS-A Mezclado
 		FaultType.MINOR:                     rate *= 0.60
 		FaultType.MAJOR, FaultType.CRITICAL: rate *= 0.30
 
-	match module_faults[1]:  # Moldeado
-		FaultType.MINOR:                     rate *= 0.50
-		FaultType.MAJOR, FaultType.CRITICAL: return 0.0
+	match module_faults[1]:  # SYS-B Moldeado — ya no para del todo
+		FaultType.MINOR:                     rate *= 0.55
+		FaultType.MAJOR, FaultType.CRITICAL: rate *= 0.20
 
-	match module_faults[2]:  # Enfriado
+	match module_faults[2]:  # SYS-C Enfriado
 		FaultType.MINOR:                     rate *= 0.80
 		FaultType.MAJOR, FaultType.CRITICAL: rate *= 0.50
 
@@ -200,24 +200,19 @@ func _empaquetado_modifier() -> float:
 		FaultType.MAJOR, FaultType.CRITICAL: return 0.0
 	return 1.0
 
-# ── Sistema de fallas por fases ───────────────────────────────────────────────
-# Fase 0 (t>110): calentamiento — fallas leves, poco frecuentes
-# Fase 1 (t>70):  ritmo — fallas medianas, frecuencia media
-# Fase 2 (t>30):  caos  — fallas graves, muy frecuentes
-# Fase 3 (t≤30):  sprint — fallas críticas, intervalo mínimo
+# ── Sistema de fallas ─────────────────────────────────────────────────────────
 func _maybe_trigger_fault(module_id: int) -> void:
 	var prob    : float
 	var major_t : float
 	var crit_t  : float
 
 	match get_phase():
-		0: prob = 0.40; major_t = 0.92; crit_t = 0.99
-		1: prob = 0.62; major_t = 0.65; crit_t = 0.92
-		2: prob = 0.80; major_t = 0.45; crit_t = 0.82
-		3: prob = 0.92; major_t = 0.28; crit_t = 0.68
-		_: prob = 0.50; major_t = 0.70; crit_t = 0.92
+		0: prob = 0.20; major_t = 0.92; crit_t = 0.99   # calentamiento — suave
+		1: prob = 0.55; major_t = 0.65; crit_t = 0.92
+		2: prob = 0.75; major_t = 0.45; crit_t = 0.82
+		3: prob = 0.88; major_t = 0.28; crit_t = 0.68
+		_: prob = 0.40; major_t = 0.70; crit_t = 0.92
 
-	# Stagger: si acaba de fallar otro módulo, reducir mucho la probabilidad
 	var stagger_min : float
 	match get_phase():
 		0: stagger_min = 6.0
@@ -227,7 +222,7 @@ func _maybe_trigger_fault(module_id: int) -> void:
 		_: stagger_min = 4.0
 
 	if _time_since_last_fault < stagger_min:
-		prob *= 0.15   # casi imposible que otro módulo falle al mismo tiempo
+		prob *= 0.15
 
 	if randf() < prob:
 		var roll := randf()
@@ -251,7 +246,7 @@ func _most_stressed_module() -> int:
 			return p
 	return 0
 
-# ── Timers de falla por fase ──────────────────────────────────────────────────
+# ── Timers de falla ───────────────────────────────────────────────────────────
 func _reset_fault_timers() -> void:
 	for i in range(5):
 		_reset_fault_timer(i)
@@ -260,11 +255,11 @@ func _reset_fault_timer(module_id: int) -> void:
 	var min_i : float
 	var max_i : float
 	match get_phase():
-		0: min_i =  8.0; max_i = 15.0   # calentamiento: fallas cada 8-15s
-		1: min_i =  5.0; max_i = 10.0   # ritmo: cada 5-10s
-		2: min_i =  3.0; max_i =  7.0   # caos: cada 3-7s
-		3: min_i =  2.0; max_i =  5.0   # sprint: cada 2-5s
-		_: min_i =  8.0; max_i = 15.0
+		0: min_i =  8.0; max_i = 16.0
+		1: min_i =  5.0; max_i = 11.0
+		2: min_i =  3.0; max_i =  7.0
+		3: min_i =  2.0; max_i =  5.0
+		_: min_i =  8.0; max_i = 16.0
 	_fault_timers[module_id] = randf_range(min_i, max_i)
 
 # ── Boost risk ────────────────────────────────────────────────────────────────

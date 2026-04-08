@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Choco Factory — Turno de Producción</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=Sora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --brown-dark: #2C1A0E;
+    --brown-mid:  #5C3317;
+    --brown-warm: #8B4513;
+    --caramel:    #C47A1E;
+    --gold:       #E8A838;
+    --cream:      #FDF3E0;
+    --cream-mid:  #F5E0B0;
+    --rust:       #B33000;
+    --ok:         #2E7D32;
+    --warn:       #E65100;
+    --danger:     #B71C1C;
+    --crit:       #4A0000;
+    --panel-bg:   rgba(44, 26, 14, 0.85);
+    --border:     rgba(196, 122, 30, 0.35);
+    --radius:     6px;
+    font-family: 'Sora', sans-serif;
+  }
+
+  body {
+    background: #1A0D05;
+    color: var(--cream);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* === BACKGROUND FACTORY === */
+  .factory-bg {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      repeating-linear-gradient(90deg, rgba(196,122,30,0.04) 0, rgba(196,122,30,0.04) 1px, transparent 1px, transparent 60px),
+      repeating-linear-gradient(0deg,  rgba(196,122,30,0.04) 0, rgba(196,122,30,0.04) 1px, transparent 1px, transparent 60px),
+      radial-gradient(ellipse at 20% 50%, rgba(92,51,23,0.5) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 30%, rgba(44,26,14,0.8) 0%, transparent 60%),
+      #120800;
+  }
+  .steam {
+    position: fixed; bottom: 0; z-index: 1;
+    width: 100%; height: 200px;
+    background: linear-gradient(to top, rgba(92,51,23,0.3), transparent);
+    pointer-events: none;
+  }
+
+  /* === LAYOUT === */
+  .wrap { position: relative; z-index: 2; display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* === HEADER === */
+  header {
+    background: linear-gradient(135deg, var(--brown-dark), var(--brown-mid));
+    border-bottom: 2px solid var(--caramel);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 32px; letter-spacing: 3px; color: var(--gold); line-height: 1; }
+  .logo span { color: var(--cream); font-size: 14px; font-family: 'Sora', sans-serif; display: block; letter-spacing: 2px; opacity: 0.7; }
+
+  /* === TIMER + PROGRESS BAR === */
+  .top-bar {
+    display: flex; align-items: center; gap: 20px; flex: 1;
+    min-width: 260px;
+  }
+  .timer-block { text-align: center; min-width: 80px; }
+  .timer-num {
+    font-family: 'DM Mono', monospace; font-size: 36px; font-weight: 500;
+    color: var(--gold); line-height: 1;
+    transition: color 0.3s;
+  }
+  .timer-num.urgent { color: #FF4444; animation: pulse 0.5s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.6; } }
+  .timer-label { font-size: 10px; letter-spacing: 2px; opacity: 0.6; margin-top: 2px; }
+
+  .progress-block { flex: 1; }
+  .progress-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: var(--cream-mid); }
+  .progress-bar-outer {
+    height: 18px; background: rgba(0,0,0,0.5);
+    border-radius: var(--radius); border: 1px solid var(--border);
+    overflow: hidden; position: relative;
+  }
+  .progress-bar-fill {
+    height: 100%; background: linear-gradient(90deg, var(--brown-warm), var(--caramel), var(--gold));
+    border-radius: var(--radius); transition: width 0.5s ease;
+    position: relative; min-width: 4px;
+  }
+  .progress-bar-fill::after {
+    content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 6px;
+    background: rgba(255,255,255,0.4); border-radius: 0 var(--radius) var(--radius) 0;
+    animation: shimmer 1s ease-in-out infinite alternate;
+  }
+  @keyframes shimmer { from { opacity: 0.4; } to { opacity: 1; } }
+
+  /* === PHASE BADGE === */
+  .phase-badge {
+    padding: 6px 14px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    border: 1px solid currentColor;
+    white-space: nowrap;
+    transition: all 0.5s;
+  }
+  .phase-0 { color: #64B5F6; border-color: #64B5F6; background: rgba(100,181,246,0.1); }
+  .phase-1 { color: #FFD54F; border-color: #FFD54F; background: rgba(255,213,79,0.1); }
+  .phase-2 { color: #FF7043; border-color: #FF7043; background: rgba(255,112,67,0.1); }
+  .phase-3 { color: #EF5350; border-color: #EF5350; background: rgba(239,83,80,0.15); animation: pulse 0.8s infinite alternate; }
+
+  /* === MAIN GRID === */
+  .main { flex: 1; display: grid; grid-template-columns: 1fr 320px; gap: 16px; padding: 16px 24px; }
+
+  /* === PANEL BASE === */
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    backdrop-filter: blur(4px);
+  }
+  .panel-title {
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 2px; font-size: 14px;
+    color: var(--gold); margin-bottom: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+
+  /* === MODULES === */
+  .modules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .module-card {
+    background: rgba(0,0,0,0.4);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    transition: border-color 0.3s, background 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .module-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--ok); transition: background 0.3s;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .module-card.fault-minor::before  { background: #FFA726; }
+  .module-card.fault-major::before  { background: var(--warn); }
+  .module-card.fault-critical::before { background: var(--danger); }
+  .module-card.fault-minor  { border-color: rgba(255,167,38,0.5); background: rgba(255,167,38,0.05); }
+  .module-card.fault-major  { border-color: rgba(230,81,0,0.6);   background: rgba(230,81,0,0.08); }
+  .module-card.fault-critical { border-color: rgba(183,28,28,0.7); background: rgba(183,28,28,0.12); animation: flicker 0.4s infinite alternate; }
+  @keyframes flicker { from { background: rgba(183,28,28,0.12); } to { background: rgba(183,28,28,0.2); } }
+
+  .module-name { font-size: 11px; letter-spacing: 1.5px; opacity: 0.65; margin-bottom: 4px; }
+  .module-status { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; }
+  .status-ok    { color: #81C784; }
+  .status-minor { color: #FFA726; }
+  .status-major { color: #FF7043; }
+  .status-crit  { color: #EF5350; }
+
+  .btn-repair {
+    margin-top: 8px; width: 100%;
+    background: rgba(230,81,0,0.2);
+    border: 1px solid rgba(230,81,0,0.6);
+    color: #FF9050; border-radius: var(--radius);
+    padding: 6px; font-size: 12px; font-family: 'Sora', sans-serif;
+    cursor: pointer; letter-spacing: 0.5px;
+    transition: background 0.2s;
+  }
+  .btn-repair:hover { background: rgba(230,81,0,0.35); }
+  .btn-repair.hidden { display: none; }
+
+  /* Module 4 (Energía) spans full width */
+  .module-card.energy { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; }
+  .module-card.energy .module-info { flex: 1; }
+  .energy-icon { font-size: 28px; opacity: 0.8; }
+
+  /* === PRODUCTION STATS === */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .stat-card {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px; text-align: center;
+  }
+  .stat-val {
+    font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500;
+    color: var(--gold);
+  }
+  .stat-val.small { font-size: 16px; }
+  .stat-lbl { font-size: 10px; letter-spacing: 1.5px; opacity: 0.55; margin-top: 2px; }
+
+  /* === BOOST === */
+  .boost-section { margin-top: 12px; }
+  .btn-boost {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, var(--brown-warm), var(--caramel));
+    border: 2px solid var(--gold);
+    border-radius: var(--radius);
+    color: var(--cream);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .btn-boost:hover:not(:disabled) { background: linear-gradient(135deg, var(--caramel), var(--gold)); transform: translateY(-1px); }
+  .btn-boost:active:not(:disabled) { transform: translateY(1px); }
+  .btn-boost:disabled {
+    background: rgba(44,26,14,0.8);
+    border-color: rgba(196,122,30,0.25);
+    color: rgba(253,243,224,0.35);
+    cursor: not-allowed;
+  }
+  .btn-boost.active {
+    background: linear-gradient(135deg, var(--gold), #F5C842);
+    border-color: #FFF;
+    animation: boostGlow 0.6s ease-in-out infinite alternate;
+  }
+  @keyframes boostGlow {
+    from { box-shadow: 0 0 8px rgba(232,168,56,0.4); }
+    to   { box-shadow: 0 0 20px rgba(232,168,56,0.8); }
+  }
+  .boost-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; opacity: 0.65; font-family: 'DM Mono', monospace; }
+  .cooldown-bar-outer {
+    height: 4px; background: rgba(0,0,0,0.4);
+    border-radius: 2px; margin-top: 6px; overflow: hidden;
+  }
+  .cooldown-bar-fill {
+    height: 100%; background: var(--caramel);
+    border-radius: 2px; transition: width 0.2s linear;
+  }
+
+  /* === MASS REPAIR === */
+  .mass-repair-section { margin-top: 10px; display: none; }
+  .mass-repair-section.visible { display: block; }
+  .btn-mass {
+    width: 100%; padding: 10px;
+    background: rgba(100,30,10,0.5);
+    border: 1.5px dashed rgba(255,100,50,0.6);
+    border-radius: var(--radius);
+    color: #FF9070; font-size: 13px;
+    font-family: 'Sora', sans-serif;
+    cursor: pointer; user-select: none;
+  }
+  .btn-mass:active { background: rgba(150,40,10,0.6); }
+  .mass-bar-outer { height: 6px; background: rgba(0,0,0,0.4); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .mass-bar-fill { height: 100%; background: linear-gradient(90deg, #FF5722, #FF9800); border-radius: 3px; transition: width 0.1s linear; width: 0%; }
+
+  /* === ROBOT / CACAITO === */
+  .cacaito-panel { display: flex; flex-direction: column; }
+  .robot-display {
+    text-align: center; padding: 16px 0 8px;
+    flex: 0 0 auto;
+  }
+  .robot-svg { width: 90px; height: 110px; margin: 0 auto; }
+  .robot-name { font-family: 'Bebas Neue', sans-serif; font-size: 16px; letter-spacing: 2px; color: var(--gold); }
+  .robot-sub  { font-size: 10px; opacity: 0.5; letter-spacing: 1.5px; }
+  .speech-bubble {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px;
+    font-size: 13px; line-height: 1.6;
+    color: var(--cream-mid);
+    font-style: italic;
+    margin-top: 8px; position: relative;
+    min-height: 60px;
+    transition: opacity 0.3s;
+  }
+  .speech-bubble::before {
+    content: ''; position: absolute; top: -8px; left: 50%;
+    transform: translateX(-50%);
+    border: 8px solid transparent;
+    border-bottom-color: var(--border);
+    border-top: none;
+  }
+
+  /* === ALERT LOG === */
+  .alert-log {
+    flex: 1; overflow-y: auto; margin-top: 10px;
+    max-height: 160px;
+  }
+  .alert-item {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; padding: 4px 8px;
+    border-left: 2px solid;
+    margin-bottom: 4px;
+    border-radius: 0 3px 3px 0;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  .alert-minor    { border-color: #FFA726; color: #FFB74D; background: rgba(255,167,38,0.08); }
+  .alert-major    { border-color: #FF7043; color: #FF8A65; background: rgba(255,112,67,0.1); }
+  .alert-critical { border-color: #EF5350; color: #EF9A9A; background: rgba(239,83,80,0.12); }
+  .alert-ok       { border-color: #81C784; color: #A5D6A7; background: rgba(129,199,132,0.08); }
+
+  /* === MAINTENANCE OVERLAY === */
+  .overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.8);
+    display: flex; align-items: center; justify-content: center;
+    display: none;
+  }
+  .overlay.active { display: flex; }
+  .maintenance-box {
+    background: linear-gradient(160deg, #2C1A0E, #1A0D05);
+    border: 2px solid var(--caramel);
+    border-radius: 12px; padding: 32px 36px;
+    max-width: 360px; width: 90%; text-align: center;
+  }
+  .maint-title { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 3px; color: var(--gold); }
+  .maint-module { font-size: 14px; opacity: 0.7; margin: 6px 0; }
+  .maint-fault  { font-size: 20px; font-weight: 600; margin-bottom: 20px; }
+  .maint-fault.minor { color: #FFA726; }
+  .maint-fault.major { color: #FF7043; }
+  .maint-fault.critical { color: #EF5350; }
+  .btn-hold-repair {
+    width: 100%; padding: 18px;
+    background: rgba(92,51,23,0.5);
+    border: 2px solid var(--caramel);
+    border-radius: var(--radius);
+    color: var(--cream); font-size: 15px;
+    font-family: 'Sora', sans-serif;
+    cursor: pointer; user-select: none;
+    letter-spacing: 0.5px;
+  }
+  .btn-hold-repair:active { background: rgba(139,69,19,0.6); }
+  .hold-bar-outer { height: 8px; background: rgba(0,0,0,0.5); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  .hold-bar-fill  { height: 100%; background: linear-gradient(90deg, var(--brown-warm), var(--gold)); border-radius: 4px; width: 0%; transition: width 0.08s linear; }
+  .maint-hint { font-size: 11px; opacity: 0.5; margin-top: 10px; font-family: 'DM Mono', monospace; }
+  .maint-status { font-size: 13px; color: #A5D6A7; margin-top: 8px; min-height: 20px; }
+  .maint-cancel { margin-top: 16px; font-size: 11px; opacity: 0.4; cursor: pointer; text-decoration: underline; }
+  .maint-cancel:hover { opacity: 0.7; }
+
+  /* === MINIGAMES CSS === */
+  .mg-container { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+  
+  /* MG1: Sliders */
+  .mg-slider-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
+  .mg-slider-wrap { position: relative; flex: 1; margin-left: 10px; height: 16px; background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 8px; }
+  .mg-slider-target { position: absolute; top: 0; bottom: 0; background: rgba(129,199,132,0.4); width: 24%; border-radius: 8px; }
+  .mg-slider-input { position: absolute; width: 100%; top: -3px; left: 0; -webkit-appearance: none; background: transparent; margin: 0; height: 16px; z-index: 2; outline: none; }
+  .mg-slider-input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: var(--gold); border-radius: 50%; border: 2px solid #FFF; cursor: pointer; box-shadow: 0 0 4px rgba(0,0,0,0.8); }
+
+  /* MG2: Code Drop */
+  .mg-code-block { background: rgba(0,0,0,0.5); border: 1px solid rgba(196,122,30,0.4); padding: 12px; font-family: 'DM Mono', monospace; font-size: 12px; text-align: left; border-radius: 6px; white-space: pre-wrap; margin-bottom:10px; line-height: 1.4;}
+  .mg-code-opts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .mg-code-btn { background: rgba(92,51,23,0.5); border: 1px solid var(--caramel); padding: 6px 12px; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--gold); cursor: pointer; border-radius: 4px; transition: background 0.2s; }
+  .mg-code-btn:hover { background: rgba(139,69,19,0.8); }
+
+  /* MG3: Simon Says / Secuencia */
+  .mg-seq-log { background: rgba(0,0,0,0.5); padding: 8px; font-family: 'DM Mono', monospace; font-size: 11px; margin-bottom: 10px; border: 1px solid rgba(196,122,30,0.4); border-radius: 4px; color: #FFF; display:flex; gap:6px; justify-content:center;}
+  .mg-seq-step { padding: 4px 6px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; opacity:0.3; transition: all 0.2s;}
+  .mg-seq-step.active { opacity:1; border-color: var(--gold); color: var(--gold); background: rgba(232,168,56,0.1); }
+  .mg-seq-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mg-seq-btn { background: rgba(0,0,0,0.6); border: 1px solid var(--border); padding: 10px; font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer; border-radius: 4px; color: var(--cream); transition: background 0.2s; text-align: center;}
+  .mg-seq-btn:hover { background: rgba(92,51,23,0.5); }
+
+  /* MG4: Nodes */
+  .mg-nodes { display: flex; align-items: center; justify-content: space-between; position: relative; margin: 10px 0; padding: 10px 0;}
+  .mg-node { width: 40px; height: 40px; border: 2px solid var(--caramel); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #1A0D05; z-index: 2; transition: all 0.2s; font-size: 10px; font-weight: bold;}
+  .mg-node:hover { background: rgba(196,122,30,0.3); }
+  .mg-node.selected { background: var(--caramel); border-color: var(--gold); }
+  .mg-node-danger { border-color: var(--danger); }
+  .mg-node-danger:hover { background: rgba(183,28,28,0.3); }
+  .mg-nodes-line { position: absolute; height: 2px; background: var(--border); top: 50%; left: 10%; right: 10%; z-index: 1; transform: translateY(-50%); }
+
+  /* MG5: Timing Bar */
+  .mg-timing-bar { height: 26px; background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 13px; position: relative; overflow: hidden; margin-bottom: 12px; }
+  .mg-timing-target { position: absolute; top:0; bottom:0; width: 40px; background: rgba(129,199,132,0.4); left: 65%; border-left: 2px solid var(--ok); border-right: 2px solid var(--ok); }
+  .mg-timing-cursor { position: absolute; top:0; bottom:0; width: 6px; background: var(--gold); left: 0%; box-shadow: 0 0 10px var(--gold); }
+  .mg-timing-btn { width: 100%; padding: 10px; background: linear-gradient(135deg, var(--brown-warm), var(--caramel)); border: 1.5px solid var(--gold); border-radius: var(--radius); color: var(--cream); font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 2px; cursor: pointer; transition: transform 0.1s;}
+  .mg-timing-btn:active { transform: scale(0.98); }
+
+  /* === SCREENS: MENU / WIN / LOSE === */
+  .screen {
+    position: fixed; inset: 0; z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 0;
+    background: rgba(18,8,0,0.97);
+    transition: opacity 0.5s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+  .screen-box {
+    background: linear-gradient(160deg, #2C1A0E, #1A0D05);
+    border: 2px solid var(--caramel);
+    border-radius: 16px; padding: 48px 56px;
+    max-width: 480px; width: 90%; text-align: center;
+  }
+  .screen-title { font-family: 'Bebas Neue', sans-serif; font-size: 52px; letter-spacing: 4px; color: var(--gold); line-height: 1; }
+  .screen-sub { font-size: 13px; letter-spacing: 2px; opacity: 0.6; margin-bottom: 32px; }
+  .screen-stat { font-family: 'DM Mono', monospace; font-size: 28px; color: var(--cream); margin: 16px 0 8px; }
+  .screen-rank { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .rank-cacao  { color: #F5C842; }
+  .rank-gold   { color: #FFD700; }
+  .rank-silver { color: #CFD8DC; }
+  .rank-bronze { color: #BCAAA4; }
+  .screen-msg { font-size: 13px; opacity: 0.6; margin-bottom: 32px; font-style: italic; }
+  .screen-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn-screen {
+    padding: 12px 28px;
+    border-radius: var(--radius); font-size: 14px;
+    font-family: 'Sora', sans-serif; letter-spacing: 0.5px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--brown-warm), var(--caramel));
+    border: 1.5px solid var(--gold); color: var(--cream);
+  }
+  .btn-primary:hover { background: linear-gradient(135deg, var(--caramel), var(--gold)); transform: translateY(-2px); }
+  .btn-secondary {
+    background: transparent; border: 1px solid rgba(196,122,30,0.4);
+    color: var(--cream-mid);
+  }
+  .btn-secondary:hover { background: rgba(196,122,30,0.1); }
+
+  /* === ALARM OVERLAY === */
+  .alarm-overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(180,0,0,0.08);
+    pointer-events: none;
+    opacity: 0; transition: opacity 0.2s;
+  }
+
+  /* === SCROLLBAR === */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 720px) {
+    .main { grid-template-columns: 1fr; }
+    .modules-grid { grid-template-columns: 1fr; }
+    .module-card.energy { grid-column: 1; flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="factory-bg"></div>
+<div class="steam"></div>
+<div class="alarm-overlay" id="alarmOverlay"></div>
+
+<!-- ===================== MENU SCREEN ===================== -->
+<div class="screen" id="menuScreen">
+  <div class="screen-box">
+    <!-- Robot SVG decorativo -->
+    <div style="display:flex;justify-content:center;margin-bottom:16px;">
+      <svg width="70" height="90" viewBox="0 0 70 90" fill="none">
+        <rect x="15" y="8" width="40" height="36" rx="8" fill="#5C3317" stroke="#C47A1E" stroke-width="1.5"/>
+        <circle cx="26" cy="24" r="6" fill="#1A0D05"/>
+        <circle cx="44" cy="24" r="6" fill="#1A0D05"/>
+        <circle cx="26" cy="24" r="3" fill="#E8A838"/>
+        <circle cx="44" cy="24" r="3" fill="#E8A838"/>
+        <rect x="24" y="35" width="22" height="4" rx="2" fill="#8B4513"/>
+        <rect x="10" y="44" width="50" height="40" rx="6" fill="#4A2812" stroke="#C47A1E" stroke-width="1"/>
+        <rect x="18" y="52" width="34" height="6" rx="3" fill="#1A0D05"/>
+        <rect x="20" y="54" width="15" height="2" rx="1" fill="#E8A838"/>
+        <rect x="5" y="48" width="7" height="20" rx="3" fill="#5C3317" stroke="#C47A1E" stroke-width="1"/>
+        <rect x="58" y="48" width="7" height="20" rx="3" fill="#5C3317" stroke="#C47A1E" stroke-width="1"/>
+        <rect x="25" y="84" width="8" height="6" rx="2" fill="#5C3317"/>
+        <rect x="37" y="84" width="8" height="6" rx="2" fill="#5C3317"/>
+      </svg>
+    </div>
+    <div class="screen-title">CHOCO<br>FACTORY</div>
+    <div class="screen-sub">TURNO DE PRODUCCIÓN</div>
+    <p style="font-size:13px;opacity:0.65;line-height:1.7;margin-bottom:28px;">
+      Tienes <strong style="color:var(--gold)">2 minutos y 30 segundos</strong> para producir <strong style="color:var(--gold)">295 chocolates</strong>.<br>
+      Repara módulos que fallen. Usa el boost con cuidado.<br>
+      UNIDAD-7 «Cacaito» te observa.
+    </p>
+    <div class="screen-btns">
+      <button class="btn-screen btn-primary" onclick="startGame()">INICIAR TURNO</button>
+    </div>
+    <div style="margin-top:24px;font-size:11px;opacity:0.4;font-family:'DM Mono',monospace;">
+      Meta: 295 · Tiempo: 2:30 · Módulos: 5
+    </div>
+  </div>
+</div>
+
+<!-- ===================== WIN SCREEN ===================== -->
+<div class="screen hidden" id="winScreen">
+  <div class="screen-box">
+    <div style="font-size:48px;margin-bottom:8px;">🍫</div>
+    <div class="screen-title" style="color:#F5C842;">CUOTA<br>CUMPLIDA</div>
+    <div class="screen-sub">EMPLEADO BIOLÓGICO AÚN RENTABLE</div>
+    <div class="screen-stat" id="winScore">000</div>
+    <div class="screen-rank" id="winRank">—</div>
+    <div class="screen-msg" id="winMsg"></div>
+    <div class="screen-btns">
+      <button class="btn-screen btn-primary" onclick="startGame()">OTRO TURNO</button>
+      <button class="btn-screen btn-secondary" onclick="showMenu()">MENÚ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== LOSE SCREEN ===================== -->
+<div class="screen hidden" id="loseScreen">
+  <div class="screen-box">
+    <div style="font-size:48px;margin-bottom:8px;">⚙️</div>
+    <div class="screen-title" style="color:#EF5350;">CUOTA NO<br>ALCANZADA</div>
+    <div class="screen-sub">SU PUESTO HA SIDO OPTIMIZADO</div>
+    <div class="screen-stat" id="loseScore">000 / 295</div>
+    <p class="screen-msg">Reemplazado por IA efectivo inmediatamente.</p>
+    <div class="screen-btns">
+      <button class="btn-screen btn-primary" onclick="startGame()">REINTENTAR</button>
+      <button class="btn-screen btn-secondary" onclick="showMenu()">MENÚ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAINTENANCE OVERLAY ===================== -->
+<div class="overlay" id="maintOverlay">
+  <div class="maintenance-box">
+    <div class="maint-title">MANTENIMIENTO DE SISTEMA</div>
+    <div class="maint-module" id="maintModuleName">Módulo: —</div>
+    <div class="maint-fault" id="maintFaultLabel">—</div>
+    
+    <div id="maintGameContainer" class="mg-container">
+      <!-- Minigame injected here -->
+    </div>
+
+    <div class="maint-status" id="maintStatus" style="color:#FFA726;"></div>
+    <div class="maint-hint">El juego sigue corriendo mientras reparas. Proteja la red.</div>
+    <div class="maint-cancel" onclick="closeMaint()">Cancelar reparación</div>
+  </div>
+</div>
+
+<!-- ===================== GAME UI ===================== -->
+<div class="wrap" id="gameUI" style="display:none;">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      Choco Factory
+      <span>UNIDAD DE PRODUCCIÓN</span>
+    </div>
+    <div class="top-bar">
+      <div class="timer-block">
+        <div class="timer-num" id="timerDisplay">02:30</div>
+        <div class="timer-label">TIEMPO</div>
+      </div>
+      <div class="progress-block">
+        <div class="progress-top">
+          <span id="progressLabel">0 / 295 chocolates</span>
+          <span id="progressPercent">0%</span>
+        </div>
+        <div class="progress-bar-outer">
+          <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="phase-badge phase-0" id="phaseBadge">FASE 1 · CALENTAMIENTO</div>
+    </div>
+    <button class="btn-screen btn-secondary" style="padding:8px 16px;font-size:12px;" onclick="showMenu()">SALIR</button>
+  </header>
+
+  <!-- Main Grid -->
+  <div class="main">
+
+    <!-- LEFT: Modules + Stats -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
+
+      <!-- Modules Panel -->
+      <div class="panel">
+        <div class="panel-title">⚙ MÓDULOS DE PRODUCCIÓN</div>
+        <div class="modules-grid" id="modulesGrid">
+          <!-- Generated by JS -->
+        </div>
+        <!-- Mass Repair -->
+        <div class="mass-repair-section" id="massRepairSection">
+          <button class="btn-mass" id="btnMassRepair">🔧 REPARACIÓN MASIVA — MANTENER PRESIONADO</button>
+          <div class="mass-bar-outer"><div class="mass-bar-fill" id="massBarFill"></div></div>
+        </div>
+      </div>
+
+      <!-- Stats + Boost Panel -->
+      <div class="panel">
+        <div class="panel-title">📊 PRODUCCIÓN EN TIEMPO REAL</div>
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-val" id="statChoco">0</div>
+            <div class="stat-lbl">CHOCOLATES</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val small" id="statRate">0.0/s</div>
+            <div class="stat-lbl">RITMO ACTUAL</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val small" id="statEff">100%</div>
+            <div class="stat-lbl">EFICIENCIA</div>
+          </div>
+        </div>
+
+        <div class="boost-section">
+          <button class="btn-boost" id="btnBoost" onclick="activateBoost()">
+            ⚡ ACTIVAR BOOST
+          </button>
+          <div class="boost-meta">
+            <span id="boostRisk">Riesgo: 5%</span>
+            <span id="boostStatus">Disponible</span>
+          </div>
+          <div class="cooldown-bar-outer">
+            <div class="cooldown-bar-fill" id="cooldownFill" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Cacaito + Alert Log -->
+    <div class="panel cacaito-panel">
+      <div class="panel-title">🤖 SUPERVISOR DE TURNO</div>
+
+      <div class="robot-display">
+        <svg class="robot-svg" viewBox="0 0 90 110" fill="none">
+          <!-- Head -->
+          <rect x="18" y="5" width="54" height="48" rx="10" fill="#4A2812" stroke="#C47A1E" stroke-width="1.5"/>
+          <!-- Antenna -->
+          <line x1="45" y1="5" x2="45" y2="-2" stroke="#C47A1E" stroke-width="2"/>
+          <circle cx="45" cy="-2" r="3" fill="#E8A838" id="antennaGlow"/>
+          <!-- Eyes -->
+          <rect x="24" y="16" width="16" height="12" rx="3" fill="#1A0D05" stroke="#C47A1E" stroke-width="1"/>
+          <rect x="50" y="16" width="16" height="12" rx="3" fill="#1A0D05" stroke="#C47A1E" stroke-width="1"/>
+          <rect class="eye-pupil" x="28" y="19" width="8" height="6" rx="2" fill="#E8A838" id="eyeL"/>
+          <rect class="eye-pupil" x="54" y="19" width="8" height="6" rx="2" fill="#E8A838" id="eyeR"/>
+          <!-- Mouth -->
+          <rect x="28" y="38" width="34" height="6" rx="3" fill="#1A0D05"/>
+          <rect x="30" y="39" width="8" height="3" rx="1" fill="#E8A838" id="mouthSeg1"/>
+          <rect x="41" y="39" width="8" height="3" rx="1" fill="#5C3317" id="mouthSeg2"/>
+          <rect x="52" y="39" width="8" height="3" rx="1" fill="#E8A838" id="mouthSeg3"/>
+          <!-- Neck -->
+          <rect x="38" y="53" width="14" height="8" rx="3" fill="#5C3317"/>
+          <!-- Body -->
+          <rect x="8" y="61" width="74" height="46" rx="8" fill="#3A1E0A" stroke="#C47A1E" stroke-width="1"/>
+          <!-- Chest panel -->
+          <rect x="20" y="70" width="50" height="28" rx="4" fill="#1A0D05"/>
+          <circle cx="33" cy="81" r="4" fill="#C47A1E" opacity="0.6"/>
+          <circle cx="45" cy="81" r="4" fill="#5C3317" id="chestLight"/>
+          <circle cx="57" cy="81" r="4" fill="#C47A1E" opacity="0.6"/>
+          <rect x="28" y="89" width="34" height="3" rx="1" fill="#2C1A0E"/>
+          <rect x="30" y="90" width="10" height="1" rx="0" fill="#E8A838" id="chestBar"/>
+          <!-- Arms -->
+          <rect x="-2" y="65" width="12" height="30" rx="5" fill="#4A2812" stroke="#C47A1E" stroke-width="1"/>
+          <rect x="80" y="65" width="12" height="30" rx="5" fill="#4A2812" stroke="#C47A1E" stroke-width="1"/>
+          <!-- Legs -->
+          <rect x="20" y="107" width="18" height="3" rx="2" fill="#5C3317"/>
+          <rect x="52" y="107" width="18" height="3" rx="2" fill="#5C3317"/>
+        </svg>
+        <div class="robot-name">UNIDAD-7 «Cacaito»</div>
+        <div class="robot-sub">SISTEMA DE SUPERVISIÓN ACTIVO</div>
+      </div>
+
+      <div class="speech-bubble" id="speechBubble">
+        Sistema de supervisión en línea. Bienvenido.
+      </div>
+
+      <div class="panel-title" style="margin-top:14px;">📋 REGISTRO DE ALERTAS</div>
+      <div class="alert-log" id="alertLog">
+        <div class="alert-item alert-ok">Sistema iniciado. Todo en orden.</div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /gameUI -->
+
+<script>
+// ============================================================
+//  GAME ENGINE  (ported from GDScript)
+// ============================================================
+const TOTAL_TIME      = 150.0;
+const GOAL            = 295;
+const BASE_PRODUCTION = 2.2;
+const BOOST_MULT      = 1.75;
+const BOOST_DURATION  = 10.0;
+const BOOST_COOLDOWN  = 10.0;
+const MODULE_NAMES    = ["Mezclado","Moldeado","Enfriado","Empaquetado","Energía"];
+const FaultType       = { NONE:0, MINOR:1, MAJOR:2, CRITICAL:3 };
+const PHASE_LABELS    = ["FASE 1 · CALENTAMIENTO","FASE 2 · EN RITMO","FASE 3 · CAOS","FASE 4 · SPRINT FINAL"];
+const PHASE_CLASSES   = ["phase-0","phase-1","phase-2","phase-3"];
+
+let gs = {};   // game state
+let lastTime = null;
+let rafId = null;
+
+function initState() {
+  gs = {
+    playing: false,
+    ended: false,
+    timeRemaining: TOTAL_TIME,
+    chocolates: 0.0,
+    currentRate: 0.0,
+    boostActive: false,
+    boostTimer: 0.0,
+    boostCooldown: 0.0,
+    boostUses: 0,
+    moduleFaults: [0,0,0,0,0],
+    faultTimers: [0,0,0,0,0],
+    introFaultDone: false,
+    introFaultTimer: 8 + Math.random()*5,
+    timeSinceLastFault: 999,
+  };
+}
+
+function startGame() {
+  hideScreens();
+  document.getElementById('gameUI').style.display = 'flex';
+  initState();
+  buildModuleCards();
+  clearAlertLog();
+  addAlert("Sistema iniciado. Todo en orden.", "ok");
+  gs.playing = true;
+  lastTime = null;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(gameLoop);
+}
+
+function showMenu() {
+  if (rafId) cancelAnimationFrame(rafId);
+  gs.playing = false;
+  document.getElementById('gameUI').style.display = 'none';
+  document.getElementById('menuScreen').classList.remove('hidden');
+  document.getElementById('winScreen').classList.add('hidden');
+  document.getElementById('loseScreen').classList.add('hidden');
+}
+
+function hideScreens() {
+  ['menuScreen','winScreen','loseScreen'].forEach(id =>
+    document.getElementById(id).classList.add('hidden')
+  );
+}
+
+// ── Game Loop ──────────────────────────────────────────────
+function gameLoop(ts) {
+  if (!gs.playing) return;
+  if (lastTime === null) lastTime = ts;
+  const delta = Math.min((ts - lastTime) / 1000, 0.1);
+  lastTime = ts;
+
+  tickBoost(delta);
+  tickTime(delta);
+  tickProduction(delta);
+  tickFaults(delta);
+  updateUI();
+
+  if (!gs.ended) rafId = requestAnimationFrame(gameLoop);
+}
+
+function tickBoost(delta) {
+  if (gs.boostActive) {
+    gs.boostTimer -= delta;
+    if (gs.boostTimer <= 0) {
+      gs.boostActive = false;
+      gs.boostTimer = 0;
+      gs.boostCooldown = BOOST_COOLDOWN;
+    }
+  } else if (gs.boostCooldown > 0) {
+    gs.boostCooldown -= delta;
+    if (gs.boostCooldown <= 0) { gs.boostCooldown = 0; gs.boostUses = 0; }
+  }
+}
+
+function tickTime(delta) {
+  gs.timeRemaining -= delta;
+  if (gs.timeRemaining <= 0) {
+    gs.timeRemaining = 0;
+    gs.playing = false;
+    gs.ended = true;
+    updateUI();
+    setTimeout(() => endGame(gs.chocolates >= GOAL), 400);
+  }
+}
+
+function tickProduction(delta) {
+  gs.currentRate = calculateRate();
+  gs.chocolates += gs.currentRate * empaquetadoMod() * delta;
+}
+
+function tickFaults(delta) {
+  gs.timeSinceLastFault += delta;
+  if (!gs.introFaultDone) {
+    gs.introFaultTimer -= delta;
+    if (gs.introFaultTimer <= 0) {
+      gs.introFaultDone = true;
+      applyFault(0, FaultType.MINOR);
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    if (gs.moduleFaults[i] !== FaultType.NONE) continue;
+    gs.faultTimers[i] -= delta;
+    if (gs.faultTimers[i] <= 0) maybeTriggerFault(i);
+  }
+}
+
+function calculateRate() {
+  if (gs.moduleFaults[4] >= FaultType.MAJOR) return 0;
+  const tp = 1.0 - gs.timeRemaining / TOTAL_TIME;
+  const decay = 1.0 - tp * 0.55;
+  let rate = BASE_PRODUCTION * decay;
+  if (gs.boostActive) rate *= BOOST_MULT;
+  switch(gs.moduleFaults[0]) {
+    case FaultType.MINOR: rate *= 0.60; break;
+    case FaultType.MAJOR: case FaultType.CRITICAL: rate *= 0.30; break;
+  }
+  switch(gs.moduleFaults[1]) {
+    case FaultType.MINOR: rate *= 0.50; break;
+    case FaultType.MAJOR: case FaultType.CRITICAL: return 0;
+  }
+  switch(gs.moduleFaults[2]) {
+    case FaultType.MINOR: rate *= 0.80; break;
+    case FaultType.MAJOR: case FaultType.CRITICAL: rate *= 0.50; break;
+  }
+  return Math.max(rate, 0);
+}
+
+function empaquetadoMod() {
+  switch(gs.moduleFaults[3]) {
+    case FaultType.MINOR: return 0.70;
+    case FaultType.MAJOR: case FaultType.CRITICAL: return 0;
+  }
+  return 1.0;
+}
+
+function getPhase() {
+  if (gs.timeRemaining > 110) return 0;
+  if (gs.timeRemaining > 70)  return 1;
+  if (gs.timeRemaining > 30)  return 2;
+  return 3;
+}
+
+function maybeTriggerFault(id) {
+  const p = getPhase();
+  const configs = [
+    {prob:.40, major:.92, crit:.99, stagger:6},
+    {prob:.62, major:.65, crit:.92, stagger:4},
+    {prob:.80, major:.45, crit:.82, stagger:2.5},
+    {prob:.92, major:.28, crit:.68, stagger:1.5},
+  ];
+  let {prob, major, crit, stagger} = configs[p];
+  if (gs.timeSinceLastFault < stagger) prob *= 0.15;
+  if (Math.random() < prob) {
+    const roll = Math.random();
+    let ft = roll < major ? FaultType.MINOR : roll < crit ? FaultType.MAJOR : FaultType.CRITICAL;
+    applyFault(id, ft);
+  }
+  resetFaultTimer(id);
+}
+
+function applyFault(id, ft) {
+  gs.moduleFaults[id] = ft;
+  gs.timeSinceLastFault = 0;
+  onFaultOccurred(id, ft);
+}
+
+function resetFaultTimer(id) {
+  const p = getPhase();
+  const ranges = [[8,15],[5,10],[3,7],[2,5]];
+  const [mn, mx] = ranges[p];
+  gs.faultTimers[id] = mn + Math.random() * (mx - mn);
+}
+
+function boostRisk() {
+  return [0.05, 0.12, 0.22, 0.35][Math.min(gs.boostUses, 3)];
+}
+
+function activateBoost() {
+  if (gs.boostActive || gs.boostCooldown > 0 || !gs.playing) return;
+  gs.boostActive = true;
+  gs.boostTimer = BOOST_DURATION;
+  gs.boostUses++;
+  const risk = boostRisk();
+  const lines = [
+    "Has activado aceleración. Qué decisión tan humana.",
+    "Boost activado. Riesgo aumentado. Pero adelante.",
+    "Sobreaceleración iniciada. Espero que sepa lo que hace.",
+    "Aceleración al máximo. Los sistemas lo agradecerán. O no.",
+  ];
+  say(lines[Math.floor(Math.random()*lines.length)]);
+  if (Math.random() < risk) {
+    const stressed = mostStressed();
+    if (stressed >= 0) applyFault(stressed, FaultType.MINOR);
+  }
+}
+
+function repairModule(id) {
+  gs.moduleFaults[id] = FaultType.NONE;
+  resetFaultTimer(id);
+  onModuleRepaired(id);
+}
+
+function mostStressed() {
+  const priorities = [1,4,0,2,3];
+  for (const p of priorities) if (gs.moduleFaults[p] === FaultType.NONE) return p;
+  return 0;
+}
+
+// ── END GAME ───────────────────────────────────────────────
+function endGame(won) {
+  document.getElementById('alarmOverlay').style.opacity = '0';
+  if (won) {
+    const choco = Math.floor(gs.chocolates);
+    const ranks = [
+      {min:800, label:"CACAO SUPREMO", cls:"rank-cacao"},
+      {min:650, label:"ORO",           cls:"rank-gold"},
+      {min:550, label:"PLATA",         cls:"rank-silver"},
+      {min:0,   label:"BRONCE",        cls:"rank-bronze"},
+    ];
+    const rank = ranks.find(r => choco >= r.min);
+    const msgs = [
+      "Empleado biológico aún rentable.",
+      "Rendimiento por encima del umbral mínimo. Por hoy.",
+      "La cuota fue alcanzada. Mis felicitaciones. Supongo."
+    ];
+    document.getElementById('winScore').textContent = choco + " chocolates";
+    document.getElementById('winRank').className = "screen-rank " + rank.cls;
+    document.getElementById('winRank').textContent = "Rango: " + rank.label;
+    document.getElementById('winMsg').textContent = msgs[Math.floor(Math.random()*msgs.length)];
+    document.getElementById('winScreen').classList.remove('hidden');
+  } else {
+    document.getElementById('loseScore').textContent =
+      Math.floor(gs.chocolates) + " / " + GOAL + " chocolates";
+    document.getElementById('loseScreen').classList.remove('hidden');
+  }
+}
+
+// ── UI UPDATE ──────────────────────────────────────────────
+function updateUI() {
+  // Timer
+  const m = Math.floor(gs.timeRemaining / 60);
+  const s = Math.floor(gs.timeRemaining % 60);
+  const td = document.getElementById('timerDisplay');
+  td.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  td.className = 'timer-num' + (gs.timeRemaining <= 30 ? ' urgent' : '');
+
+  // Alarm overlay
+  const alarm = document.getElementById('alarmOverlay');
+  if (gs.timeRemaining <= 30 && gs.playing) {
+    alarm.style.opacity = (0.08 + 0.06 * Math.sin(Date.now()*0.006)).toFixed(3);
+  } else {
+    alarm.style.opacity = '0';
+  }
+
+  // Progress
+  const pct = Math.min(gs.chocolates / GOAL * 100, 100);
+  document.getElementById('progressFill').style.width = pct.toFixed(1) + '%';
+  document.getElementById('progressLabel').textContent =
+    Math.floor(gs.chocolates) + ' / ' + GOAL + ' chocolates';
+  document.getElementById('progressPercent').textContent = Math.floor(pct) + '%';
+
+  // Phase
+  const ph = getPhase();
+  const pb = document.getElementById('phaseBadge');
+  pb.textContent = PHASE_LABELS[ph];
+  pb.className = 'phase-badge ' + PHASE_CLASSES[ph];
+
+  // Stats
+  document.getElementById('statChoco').textContent = Math.floor(gs.chocolates);
+  document.getElementById('statRate').textContent = gs.currentRate.toFixed(1) + '/s';
+  const eff = (gs.currentRate / BASE_PRODUCTION * 100);
+  document.getElementById('statEff').textContent = Math.round(eff) + '%';
+
+  // Boost button
+  const btn = document.getElementById('btnBoost');
+  const risk = Math.round(boostRisk() * 100);
+  if (gs.boostActive) {
+    btn.textContent = '⚡ BOOST ACTIVO (' + gs.boostTimer.toFixed(1) + 's)';
+    btn.disabled = true; btn.className = 'btn-boost active';
+    document.getElementById('boostStatus').textContent = 'Activo';
+    document.getElementById('cooldownFill').style.width = (gs.boostTimer/BOOST_DURATION*100).toFixed(1)+'%';
+  } else if (gs.boostCooldown > 0) {
+    btn.textContent = '⏳ BOOST EN COOLDOWN';
+    btn.disabled = true; btn.className = 'btn-boost';
+    document.getElementById('boostStatus').textContent = gs.boostCooldown.toFixed(1)+'s';
+    document.getElementById('cooldownFill').style.width = (gs.boostCooldown/BOOST_COOLDOWN*100).toFixed(1)+'%';
+  } else {
+    btn.textContent = '⚡ ACTIVAR BOOST';
+    btn.disabled = false; btn.className = 'btn-boost';
+    document.getElementById('boostStatus').textContent = 'Disponible';
+    document.getElementById('cooldownFill').style.width = '0%';
+  }
+  document.getElementById('boostRisk').textContent = 'Riesgo: ' + risk + '%';
+
+  // Mass repair visibility
+  const faulted = gs.moduleFaults.filter(f => f !== FaultType.NONE).length;
+  document.getElementById('massRepairSection').className =
+    'mass-repair-section' + (faulted >= 2 ? ' visible' : '');
+
+  // Module cards
+  updateModuleCards();
+
+  // Cacaito animation
+  animateRobot();
+}
+
+// ── MODULE CARDS ───────────────────────────────────────────
+function buildModuleCards() {
+  const grid = document.getElementById('modulesGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const isEnergy = i === 4;
+    const card = document.createElement('div');
+    card.className = 'module-card' + (isEnergy ? ' energy' : '');
+    card.id = 'moduleCard'+i;
+    if (isEnergy) {
+      card.innerHTML = `
+        <div class="energy-icon">⚡</div>
+        <div class="module-info">
+          <div class="module-name">${MODULE_NAMES[i].toUpperCase()}</div>
+          <div class="module-status status-ok" id="modStatus${i}">OK</div>
+          <button class="btn-repair hidden" id="btnRepair${i}" onclick="openMaint(${i})">REPARAR MÓDULO</button>
+        </div>`;
+    } else {
+      card.innerHTML = `
+        <div class="module-name">${MODULE_NAMES[i].toUpperCase()}</div>
+        <div class="module-status status-ok" id="modStatus${i}">OK</div>
+        <button class="btn-repair hidden" id="btnRepair${i}" onclick="openMaint(${i})">REPARAR</button>`;
+    }
+    grid.appendChild(card);
+  }
+}
+
+const faultClasses = ['','fault-minor','fault-major','fault-critical'];
+const statusTexts  = ['OK','FALLA MENOR','FALLA GRAVE','FALLA CRÍTICA'];
+const statusCls    = ['status-ok','status-minor','status-major','status-crit'];
+
+function updateModuleCards() {
+  for (let i = 0; i < 5; i++) {
+    const ft = gs.moduleFaults[i];
+    const card = document.getElementById('moduleCard'+i);
+    card.className = 'module-card' + (i===4?' energy':'') + (ft?' '+faultClasses[ft]:'');
+    const st = document.getElementById('modStatus'+i);
+    st.textContent = statusTexts[ft];
+    st.className = 'module-status ' + statusCls[ft];
+    const btn = document.getElementById('btnRepair'+i);
+    btn.className = 'btn-repair' + (ft ? '' : ' hidden');
+  }
+}
+
+function clearAlertLog() {
+  document.getElementById('alertLog').innerHTML = '';
+}
+
+function addAlert(text, type) {
+  const log = document.getElementById('alertLog');
+  const div = document.createElement('div');
+  div.className = 'alert-item alert-' + type;
+  div.textContent = text;
+  log.prepend(div);
+  setTimeout(() => div.style.opacity = '0.4', 5000);
+}
+
+// ── FAULT / REPAIR EVENTS ──────────────────────────────────
+const faultNames = ['','MENOR','GRAVE','CRÍTICA'];
+
+const linesNormal = [
+  "Producción actual: %.1f chocolates por segundo. Rendimiento aceptable.",
+  "Todo dentro de parámetros. Por ahora.",
+  "La cuota es alcanzable. Técnicamente.",
+  "Los sistemas funcionan. Qué sorpresa.",
+];
+const linesFault = [
+  "Atención: el módulo de %s está fuera de rango.",
+  "Falla detectada en %s. ¿Necesita ayuda? Puedo manejarlo yo.",
+  "Incidencia en %s. Rendimiento comprometido. Como usted.",
+  "El módulo %s ha fallado. Esto es subóptimo.",
+];
+const linesLosing = [
+  "La cuota se aleja. Interesante estrategia.",
+  "Al ritmo actual, no llegaremos. Le recuerdo que yo sí podría.",
+  "Producción insuficiente. ¿Puedo sugerir que se retire?",
+  "Si fracasa, puedo ocupar su puesto inmediatamente.",
+];
+const linesWinning = [
+  "¡Excelente! La cuota está al alcance. Casi impresionante.",
+  "Rendimiento superior al esperado. Manténgalo.",
+  "Va bien. Sigo monitoreando por si acaso.",
+];
+
+let msgTimer = 0;
+let lastMsgTs = 0;
+const MSG_INTERVAL = 8000;
+
+function onFaultOccurred(id, ft) {
+  const typeAlert = ft === 3 ? 'critical' : ft === 2 ? 'major' : 'minor';
+  addAlert("⚠ FALLA en " + MODULE_NAMES[id] + " — " + faultNames[ft], typeAlert);
+  const line = linesFault[Math.floor(Math.random()*linesFault.size)];
+  say(linesFault[Math.floor(Math.random()*linesFault.length)].replace('%s', MODULE_NAMES[id]));
+}
+
+function onModuleRepaired(id) {
+  addAlert("✓ Módulo " + MODULE_NAMES[id] + " reparado.", "ok");
+}
+
+function say(text) {
+  const el = document.getElementById('speechBubble');
+  el.style.opacity = '0';
+  setTimeout(() => { el.textContent = text; el.style.opacity = '1'; }, 150);
+}
+
+function sayContextual() {
+  const progress = Math.min(gs.chocolates / GOAL, 1);
+  const timeN = gs.timeRemaining / TOTAL_TIME;
+  if (progress < (1 - timeN) * 0.7) {
+    say(linesLosing[Math.floor(Math.random()*linesLosing.length)]);
+  } else if (progress > (1 - timeN) * 1.1) {
+    say(linesWinning[Math.floor(Math.random()*linesWinning.length)]);
+  } else {
+    let line = linesNormal[Math.floor(Math.random()*linesNormal.length)];
+    line = line.replace('%.1f', gs.currentRate.toFixed(1));
+    say(line);
+  }
+}
+
+setInterval(() => { if (gs.playing) sayContextual(); }, 8000);
+
+// ── ROBOT ANIMATION ────────────────────────────────────────
+function animateRobot() {
+  const t = Date.now();
+  const glow = document.getElementById('antennaGlow');
+  if (glow) {
+    const bright = gs.boostActive ? '#FFFFFF' :
+                   (gs.moduleFaults.some(f => f >= 2) ? '#FF4444' : '#E8A838');
+    glow.setAttribute('fill', bright);
+  }
+  const chestLight = document.getElementById('chestLight');
+  if (chestLight) {
+    const blink = Math.sin(t * 0.003) > 0;
+    chestLight.setAttribute('fill', blink ? '#E8A838' : '#5C3317');
+  }
+}
+
+// ── MINIGAMES (MAINTENANCE OVERLAY) ────────────────────────
+let maintId = -1;
+let maintComplete = false;
+let mgRaf = null;
+
+function openMaint(id) {
+  maintId = id;
+  maintComplete = false;
+  document.getElementById('maintModuleName').textContent = 'Módulo: ' + MODULE_NAMES[id];
+  const faultLabel = document.getElementById('maintFaultLabel');
+  faultLabel.textContent = 'Falla: ' + faultNames[gs.moduleFaults[id]];
+  faultLabel.className = 'maint-fault ' + ['','minor','major','critical'][gs.moduleFaults[id]];
+  document.getElementById('maintStatus').textContent = '';
+  document.getElementById('maintOverlay').classList.add('active');
+  
+  if (mgRaf) { cancelAnimationFrame(mgRaf); mgRaf = null; }
+  
+  renderMinigame(id);
+}
+
+function closeMaint() {
+  document.getElementById('maintOverlay').classList.remove('active');
+  if (mgRaf) { cancelAnimationFrame(mgRaf); mgRaf = null; }
+}
+
+function completeMaint() {
+  if (maintComplete) return;
+  maintComplete = true;
+  if (mgRaf) { cancelAnimationFrame(mgRaf); mgRaf = null; }
+  document.getElementById('maintStatus').textContent = '¡SISTEMA REPARADO!';
+  document.getElementById('maintStatus').style.color = '#81C784';
+  const container = document.getElementById('maintGameContainer');
+  let btns = container.querySelectorAll('button');
+  btns.forEach(b => b.disabled = true);
+  repairModule(maintId);
+  setTimeout(closeMaint, 1000);
+}
+
+function renderMinigame(id) {
+  const container = document.getElementById('maintGameContainer');
+  document.getElementById('maintStatus').style.color = '#FFA726';
+  let html = '';
+  
+  // MG1: Mezclado -> Sliders (Hyperparams)
+  if (id === 0) {
+    html = `
+      <div style="font-size:13px;margin-bottom:8px;color:#F5C842;text-align:left;">&gt; Ajuste de Hiperparámetros IA</div>
+      <div id="slidersWrap" style="display:flex;flex-direction:column;gap:12px;"></div>
+    `;
+    container.innerHTML = html;
+    const wrap = document.getElementById('slidersWrap');
+    const params = ["Learning Rate", "Batch Size", "Epochs"];
+    const state = [{pos:50, t:20+Math.random()*60}, {pos:50, t:20+Math.random()*60}, {pos:50, t:20+Math.random()*60}];
+    
+    params.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'mg-slider-row';
+      row.innerHTML = `
+        <span style="width:80px;text-align:right;">${p}</span>
+        <div class="mg-slider-wrap">
+          <div class="mg-slider-target" style="left:${state[i].t-12}%"></div>
+          <input type="range" class="mg-slider-input" min="0" max="100" value="50" id="mgS${i}">
+        </div>
+      `;
+      wrap.appendChild(row);
+      document.getElementById('mgS'+i).addEventListener('input', (e) => {
+        state[i].pos = parseInt(e.target.value);
+        checkSliders();
+      });
+    });
+    
+    function checkSliders() {
+      let ok = 0;
+      state.forEach(s => { if (Math.abs(s.pos - s.t) <= 12) ok++; });
+      if (ok === 3) completeMaint();
+    }
+  }
+  // MG2: Moldeado -> Completar Código
+  else if (id === 1) {
+    html = `
+      <div style="font-size:13px;margin-bottom:8px;color:#F5C842;text-align:left;">&gt; Depurando Excepción: NullPointer</div>
+      <div class="mg-code-block">try {\n  initMoldingProcess();\n} catch (e) {\n  <span style="color:#FF4444;border-bottom:1px dashed #FFF;padding:0 8px;">______</span>\n}</div>
+      <div class="mg-code-opts">
+        <button class="mg-code-btn" onclick="wrongCode()">throw e;</button>
+        <button class="mg-code-btn" onclick="wrongCode()">System.exit(1);</button>
+        <button class="mg-code-btn" onclick="completeMaint()">fallbackMotor();</button>
+      </div>
+    `;
+    container.innerHTML = html;
+    window.wrongCode = () => { document.getElementById('maintStatus').textContent = 'Error: Solución inválida.'; setTimeout(() => {if(!maintComplete) document.getElementById('maintStatus').textContent=''}, 1500); };
+  }
+  // MG3: Enfriado -> Secuencia de Reinicio (Terminal)
+  else if (id === 2) {
+    html = `
+      <div style="font-size:13px;margin-bottom:8px;color:#F5C842;text-align:left;">&gt; Autorice Secuencia de Reinicio</div>
+      <div class="mg-seq-log" id="seqLog">
+        <span class="mg-seq-step" id="seqSt0">1. kill</span>
+        <span class="mg-seq-step" id="seqSt1">2. fsck</span>
+        <span class="mg-seq-step" id="seqSt2">3. boot</span>
+      </div>
+      <div class="mg-seq-btns">
+        <button class="mg-seq-btn" onclick="pressSeq(0)">kill -9 demonio</button>
+        <button class="mg-seq-btn" onclick="pressSeq(1)">fsck /dev/cooler</button>
+        <button class="mg-seq-btn" onclick="pressSeq(3)">rm -rf /logs</button>
+        <button class="mg-seq-btn" onclick="pressSeq(2)">systemctl start boot</button>
+      </div>
+    `;
+    container.innerHTML = html;
+    let step = 0;
+    window.pressSeq = (val) => {
+      if (val === step) {
+        document.getElementById('seqSt'+step).classList.add('active');
+        step++;
+        if (step === 3) completeMaint();
+      } else {
+        step = 0; // reset
+        document.getElementById('maintStatus').textContent = 'Comando rechazado. Reiniciando secuencia...';
+        [0,1,2].forEach(i=>document.getElementById('seqSt'+i).classList.remove('active'));
+      }
+    };
+  }
+  // MG4: Empaquetado -> Enrutamiento / Nodos
+  else if (id === 3) {
+    html = `
+      <div style="font-size:13px;margin-bottom:4px;color:#F5C842;text-align:left;">&gt; Enrutar Red (Evite nodo corrupto)</div>
+      <div class="mg-nodes">
+        <div class="mg-nodes-line"></div>
+        <div class="mg-node" id="nd0" onclick="clickNode(0)">IN</div>
+        <div class="mg-node mg-node-danger" id="nd1" onclick="clickNode(1)">X</div>
+        <div class="mg-node" id="nd2" onclick="clickNode(2)">N2</div>
+        <div class="mg-node" id="nd3" onclick="clickNode(3)">OUT</div>
+      </div>
+    `;
+    container.innerHTML = html;
+    let ndSt = 0; 
+    window.clickNode = (n) => {
+      if (n === 1) { 
+        ndSt = 0; 
+        document.getElementById('maintStatus').textContent='¡Corrupción de datos!'; 
+        [0,2,3].forEach(i=>document.getElementById('nd'+i).classList.remove('selected')); 
+        return; 
+      }
+      if (ndSt === 0 && n === 0) { ndSt++; document.getElementById('nd0').classList.add('selected'); }
+      else if (ndSt === 1 && n === 2) { ndSt++; document.getElementById('nd2').classList.add('selected'); document.getElementById('maintStatus').textContent='Conectando...'; }
+      else if (ndSt === 2 && n === 3) { document.getElementById('nd3').classList.add('selected'); completeMaint(); }
+      else { document.getElementById('maintStatus').textContent='Orden inválido. Inicie en IN.'; }
+    };
+  }
+  // MG5: Energía -> Balanceo de Carga
+  else if (id === 4) {
+    html = `
+      <div style="font-size:13px;margin-bottom:8px;color:#F5C842;text-align:left;">&gt; Balanceo de Carga Activo</div>
+      <div class="mg-timing-bar">
+        <div class="mg-timing-target" id="tTarget"></div>
+        <div class="mg-timing-cursor" id="tCursor"></div>
+      </div>
+      <button class="mg-timing-btn" onclick="timingClick()">SINCRONIZAR FASE</button>
+    `;
+    container.innerHTML = html;
+    
+    // Aleatorizar posición del target y velocidad
+    const targetLeft = 30 + Math.random()*40;
+    document.getElementById('tTarget').style.left = targetLeft + '%';
+    document.getElementById('tTarget').style.width = '14%'; // relative width
+    
+    let curX = 0;
+    let dir = 1;
+    let speed = 1.0 + Math.random()*0.8;
+    let lastTs = null;
+    
+    function tLoop(ts) {
+      if (maintComplete) return;
+      if (!lastTs) lastTs = ts;
+      let delta = (ts - lastTs) * 0.06;
+      lastTs = ts;
+      
+      curX += dir * speed * delta;
+      if (curX > 100) { curX = 100; dir = -1; }
+      if (curX < 0) { curX = 0; dir = 1; }
+      const csr = document.getElementById('tCursor');
+      if (csr) csr.style.left = curX + '%';
+      mgRaf = requestAnimationFrame(tLoop);
+    }
+    mgRaf = requestAnimationFrame(tLoop);
+    
+    window.timingClick = () => {
+      // Validar overlap
+      // Cursor es 6px (poco porcentaje), Target es targetLeft hasta targetLeft + 14
+      if (curX >= targetLeft - 2 && curX <= targetLeft + 14) {
+        completeMaint();
+      } else {
+        document.getElementById('maintStatus').textContent = 'Fuera de rango. Sincronización fallida.';
+        setTimeout(() => { if (!maintComplete) document.getElementById('maintStatus').textContent = ''; }, 1000);
+      }
+    };
+  }
+}
+
+// ── MASS REPAIR ────────────────────────────────────────────
+const massBtn = document.getElementById('btnMassRepair');
+let massHolding = false;
+let massTimer = 0;
+const MASS_DURATION = 7.0;
+let massLast = null;
+let massRaf = null;
+
+function massLoop(ts) {
+  if (massLast === null) massLast = ts;
+  const delta = (ts - massLast) / 1000;
+  massLast = ts;
+  if (massHolding) {
+    massTimer += delta;
+    document.getElementById('massBarFill').style.width =
+      Math.min(massTimer / MASS_DURATION * 100, 100).toFixed(1) + '%';
+    if (massTimer >= MASS_DURATION) completeMassRepair();
+  } else {
+    massTimer -= delta * 2;
+    massTimer = Math.max(massTimer, 0);
+    document.getElementById('massBarFill').style.width =
+      (massTimer / MASS_DURATION * 100).toFixed(1) + '%';
+  }
+  massRaf = requestAnimationFrame(massLoop);
+}
+
+massBtn.addEventListener('mousedown',  () => { massHolding = true; if (!massRaf) { massLast = null; massRaf = requestAnimationFrame(massLoop); } });
+massBtn.addEventListener('mouseup',    () => { massHolding = false; });
+massBtn.addEventListener('touchstart', (e) => { e.preventDefault(); massHolding = true; });
+massBtn.addEventListener('touchend',   () => { massHolding = false; });
+
+function completeMassRepair() {
+  massHolding = false; massTimer = 0;
+  document.getElementById('massBarFill').style.width = '0%';
+  if (massRaf) { cancelAnimationFrame(massRaf); massRaf = null; }
+  for (let i = 0; i < 5; i++) {
+    if (gs.moduleFaults[i] !== FaultType.NONE) repairModule(i);
+  }
+  addAlert("✓ Reparación masiva completada.", "ok");
+}
+</script>
+</body>
+</html>
